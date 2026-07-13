@@ -1,0 +1,177 @@
+/* ==========================================================================
+   Parchment scroll theme (PaperMod override)
+   - Page background: static/images/back_grey.gif (tiled grey trees)
+   - Content column (.main): light-brown parchment with rolled scroll ends
+   - Dark ink text for comfortable reading (high contrast on parchment)
+   Loaded automatically by PaperMod from assets/css/extended/.
+   ========================================================================== */
+
+:root {
+  --parchment:        #f2e4c4;   /* main parchment surface */
+  --parchment-deep:   #e7d3a6;   /* cards, insets */
+  --parchment-edge:   #c9ac74;   /* borders */
+  --scroll-roll-hi:   #dcc38f;   /* rolled ends: highlight */
+  --scroll-roll-lo:   #8a6c3a;   /* rolled ends: shadow side */
+  --ink:              #3a2d18;   /* body text — dark brown ink */
+  --ink-soft:         #6b5a3e;   /* secondary text */
+  --ink-link:         #7c471c;   /* links — deep sepia */
+}
+/* -- added to see back_grey.gif image --*/
+body.list { background: #dedede url("/elfblog/images/back_grey.gif") repeat; }
+/* --- Page background: the tiled trees image -------------------------- */
+body {
+  background: #dedede url("/elfblog/images/back_grey.gif") repeat;
+}
+/* Keep the wallpaper still while the scroll slides over it (desktop only;
+   fixed attachment is unreliable/janky on mobile, so limit by pointer). */
+@media (hover: hover) and (min-width: 768px) {
+  body { background-attachment: fixed; }
+}
+
+/* --- The scroll: content column becomes parchment --------------------- */
+.main {
+  /* Re-map PaperMod's palette for everything inside the scroll.
+     Set on .main (not :root) so it wins even if dark mode is on. */
+  --theme:     transparent;
+  --primary:   var(--ink);
+  --secondary: var(--ink-soft);
+  --tertiary:  var(--parchment-deep);
+  --content:   var(--ink);
+  --entry:     var(--parchment-deep);
+  --border:    var(--parchment-edge);
+
+  position: relative;
+  margin-top: 44px;
+  margin-bottom: 44px;
+  padding: 34px 44px;
+  color: var(--ink);
+
+  /* Parchment: base tone + soft blotches for an aged, uneven look */
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 250, 232, 0.55), transparent 55%),
+    radial-gradient(ellipse at 82% 30%, rgba(196, 168, 110, 0.20), transparent 60%),
+    radial-gradient(ellipse at 30% 85%, rgba(196, 168, 110, 0.18), transparent 55%),
+    radial-gradient(ellipse at 70% 70%, rgba(255, 249, 230, 0.35), transparent 50%),
+    var(--parchment);
+  border-left: 1px solid rgba(140, 110, 60, 0.35);
+  border-right: 1px solid rgba(140, 110, 60, 0.35);
+  box-shadow:
+    0 10px 30px rgba(40, 30, 12, 0.35),
+    inset 0 0 60px rgba(160, 128, 70, 0.18);
+}
+
+/* --- Rolled scroll ends (top & bottom) -------------------------------- */
+.main::before,
+.main::after {
+  content: "";
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  height: 30px;
+  border-radius: 15px;
+  box-shadow:
+    0 4px 9px rgba(40, 30, 12, 0.45),
+    inset 0 -3px 5px rgba(60, 42, 15, 0.35),
+    inset 0 3px 4px rgba(255, 248, 225, 0.5);
+}
+.main::before {
+  top: -15px;
+  background: linear-gradient(180deg,
+    var(--scroll-roll-hi) 0%, #cbae74 40%, #ab8a52 70%, var(--scroll-roll-lo) 100%);
+}
+.main::after {
+  bottom: -15px;
+  background: linear-gradient(0deg,
+    var(--scroll-roll-hi) 0%, #cbae74 40%, #ab8a52 70%, var(--scroll-roll-lo) 100%);
+}
+
+/* --- Typography: manuscript feel, comfortable to read ------------------ */
+.post-content,
+.post-entry,
+.first-entry {
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif; /* has Cyrillic */
+}
+.post-content { line-height: 1.75; }
+
+.post-title,
+.post-entry .entry-header h2,
+.first-entry .entry-header h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--ink);
+}
+
+.post-content a,
+.post-meta a,
+.entry-content a {
+  color: var(--ink-link);
+  text-decoration: underline;
+  text-decoration-color: rgba(124, 71, 28, 0.4);
+}
+.post-content a:hover { text-decoration-color: var(--ink-link); }
+
+/* --- Post cards on list pages: deeper parchment slips ------------------ */
+.post-entry,
+.first-entry {
+  background: linear-gradient(180deg, rgba(255, 249, 230, 0.5), rgba(0, 0, 0, 0)) ,
+    var(--parchment-deep);
+  border: 1px solid rgba(140, 110, 60, 0.35);
+  box-shadow: 0 2px 6px rgba(60, 45, 20, 0.18);
+}
+
+/* --- Inline elements -------------------------------------------------- */
+.post-content blockquote {
+  border-inline-start: 3px solid var(--parchment-edge);
+  background: rgba(201, 172, 116, 0.15);
+  color: var(--ink-soft);
+}
+.post-content table th,
+.post-content table td {
+  border-color: var(--parchment-edge);
+}
+.post-content code {
+  background: rgba(120, 92, 45, 0.14);   /* inline code: sepia wash */
+  color: #4d3313;
+}
+/* Fenced blocks keep the dark Chroma style (readable "slate" on parchment) */
+.post-content pre code { background: transparent; color: inherit; }
+.post-content .highlight, .post-content pre {
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(40, 30, 12, 0.35);
+}
+
+/* Images in posts: mounted-plate look */
+.post-content img {
+  border: 1px solid rgba(140, 110, 60, 0.45);
+  box-shadow: 0 3px 8px rgba(40, 30, 12, 0.25);
+  background: #fff;
+  padding: 3px;
+}
+
+/* --- Header & footer over the trees background ------------------------- */
+.header {
+  --primary:   var(--ink);
+  --secondary: var(--ink-soft);
+  --theme:     transparent;
+  background: linear-gradient(180deg, rgba(242, 228, 196, 0.95), rgba(242, 228, 196, 0.86));
+  border-bottom: 1px solid rgba(140, 110, 60, 0.35);
+  box-shadow: 0 2px 10px rgba(40, 30, 12, 0.15);
+}
+.footer {
+  color: #4a4a4a;
+  --secondary: #4a4a4a;
+}
+
+/* Comments area inherits the parchment; give it a quill-rule divider */
+.post-comments {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--parchment-edge);
+}
+
+/* --- Mobile ------------------------------------------------------------ */
+@media (max-width: 640px) {
+  .main { padding: 22px 16px; margin-top: 34px; margin-bottom: 34px; }
+  .main::before, .main::after { left: -6px; right: -6px; height: 24px; }
+  .main::before { top: -12px; }
+  .main::after  { bottom: -12px; }
+}
