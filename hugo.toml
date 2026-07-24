@@ -1,0 +1,123 @@
+baseURL      = "https://elfwood.org/elfblog/"
+title        = "Elfwood blog"
+theme        = "PaperMod"
+
+# ---------------------------------------------------------------
+# Multilingual setup: English (default) + Russian.
+# Hebrew is prepared below — uncomment to enable.
+# ---------------------------------------------------------------
+defaultContentLanguage = "en"
+defaultContentLanguageInSubdir = false   # English at /, Russian at /ru/
+
+enableRobotsTXT = true
+
+[languages]
+
+  [languages.en]
+    languageName = "English"
+    languageCode = "en-us"
+    contentDir   = "content/en"
+    weight       = 1
+    [languages.en.params]
+      [languages.en.params.homeInfoParams]
+        Title   = "Welcome 👋"
+        Content = "Welcome to elfwood, where elvish magic meets a software engineering"
+    [languages.en.menu]
+      [[languages.en.menu.main]]
+        name   = "Posts"
+        url    = "/posts/"
+        weight = 10
+      [[languages.en.menu.main]]
+        name   = "Topics"
+        url    = "/topics/"
+        weight = 20
+      [[languages.en.menu.main]]
+        name   = "Tags"
+        url    = "/tags/"
+        weight = 30
+      [[languages.en.menu.main]]
+        name   = "Series"
+        url    = "/series/"
+        weight = 40
+
+  [languages.ru]
+    languageName = "Русский"
+    languageCode = "ru-ru"
+    contentDir   = "content/ru"
+    weight       = 2
+    title        = "Elfwood блог"
+    [languages.ru.params]
+      [languages.ru.params.homeInfoParams]
+        Title   = "Добро пожаловать 👋"
+        Content = "Добро пожаловать в эльфийский лес, где магия встречается с искуством програмирования"
+    [languages.ru.menu]
+      [[languages.ru.menu.main]]
+        name   = "Статьи"
+        url    = "/posts/"
+        weight = 10
+      [[languages.ru.menu.main]]
+        name   = "Темы"
+        url    = "/topics/"
+        weight = 20
+      [[languages.ru.menu.main]]
+        name   = "Теги"
+        url    = "/tags/"
+        weight = 30
+      [[languages.ru.menu.main]]
+        name   = "Серии"
+        url    = "/series/"
+        weight = 40
+
+  # --- Hebrew: uncomment to enable (also create content/he/) ----
+  #[languages.he]
+  #  languageName      = "עברית"
+  #  languageCode      = "he-il"
+  #  languagedirection = "rtl"        # PaperMod flips layout to RTL
+  #  contentDir        = "content/he"
+  #  weight            = 3
+  #  title             = "הבלוג שלי"
+
+# ---------------------------------------------------------------
+# Taxonomies: shared across languages; each language gets its own
+# /topics/, /tags/, /series/ pages built from its own posts.
+# ---------------------------------------------------------------
+[taxonomies]
+  topic  = "topics"
+  tag    = "tags"
+  series = "series"
+
+# ---------------------------------------------------------------
+# Code highlighting (built-in Chroma — no JS, unaffected by RTL)
+# ---------------------------------------------------------------
+[markup]
+  [markup.highlight]
+    style     = "dracula"
+    noClasses = true
+    lineNos   = false
+  [markup.goldmark.renderer]
+    unsafe = true
+
+# ---------------------------------------------------------------
+# PaperMod theme settings (shared by all languages)
+# ---------------------------------------------------------------
+[params]
+  # Parchment design is a light theme by nature — dark-mode variables
+  # would put light-grey text on the parchment. Keep it fixed to light.
+  defaultTheme        = "light"
+  disableThemeToggle  = true
+  ShowReadingTime     = true
+  ShowCodeCopyButtons = true
+  ShowPostNavLinks    = true
+  ShowShareButtons    = false
+  ShowToc             = true
+
+  # Language switcher appears in the header automatically when a
+  # post has translations; this also shows it on list pages.
+  displayFullLangName = true
+
+  # PaperMod includes layouts/partials/comments.html when true
+  comments = true
+
+  # Public URL of your Comentario instance (used by the partial)
+  [params.comentario]
+    url = "https://elfblog.elfwood.org/"

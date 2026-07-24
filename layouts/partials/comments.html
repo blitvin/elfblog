@@ -1,0 +1,12 @@
+{{- /*
+  Comentario embed — included by PaperMod on every post when
+  `params.comments = true`. The widget UI language follows the page
+  language (en / ru / ...), falling back to English if a translation
+  is not available. Comment TEXT is plain Unicode — any language works.
+*/ -}}
+{{- with .Site.Params.comentario.url }}
+<div class="post-comments">
+  <script defer src="{{ . }}/comentario.js"></script>
+  <comentario-comments lang="{{ $.Site.Language.Lang }}"></comentario-comments>
+</div>
+{{- end }}
