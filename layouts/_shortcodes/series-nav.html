@@ -1,0 +1,51 @@
+{{- /*
+  Series navigation box.
+
+  Usage inside a post that has `series: ["<name>"]` and `series_order: N`
+  in its front matter:
+
+      {{< series-nav >}}                 full list of the series' posts
+      {{< series-nav compact=true >}}    only "previous / next" links
+
+  Posts are ordered by the `series_order` front-matter parameter (NOT by
+  `weight`, because Hugo's default page sort would then push these posts to
+  the top of every list page). Only pages of the current language are used.
+*/ -}}
+{{- $cur := .Page -}}
+{{- $compact := .Get "compact" -}}
+{{- with $cur.Params.series -}}
+{{- $name := index . 0 -}}
+{{- $pages := sort (where site.RegularPages "Params.series" "intersect" (slice $name)) "Params.series_order" "asc" -}}
+{{- $termURL := "" -}}
+{{- range $cur.GetTerms "series" }}{{ $termURL = .RelPermalink }}{{ end -}}
+{{- if $compact -}}
+{{- $prev := "" -}}{{- $next := "" -}}{{- $seen := false -}}
+{{- range $pages -}}
+  {{- if $seen -}}
+    {{- if not $next }}{{ $next = . }}{{ end -}}
+  {{- else if eq .Permalink $cur.Permalink -}}
+    {{- $seen = true -}}
+  {{- else -}}
+    {{- $prev = . -}}
+  {{- end -}}
+{{- end -}}
+<nav class="series-nav series-nav-compact" aria-label="Навигация по серии">
+  {{- with $prev }}<div class="series-nav-prev">← Предыдущая: <a href="{{ .RelPermalink }}">{{ .Title }}</a></div>{{ end -}}
+  {{- with $next }}<div class="series-nav-next">Следующая: <a href="{{ .RelPermalink }}">{{ .Title }}</a> →</div>{{ end -}}
+  <div class="series-nav-all">Все статьи серии: <a href="{{ $termURL }}">{{ $name }}</a></div>
+</nav>
+{{- else -}}
+<nav class="series-nav" aria-label="Статьи серии">
+  <div class="series-nav-title">📚 Серия статей «<a href="{{ $termURL }}">{{ $name }}</a>»</div>
+  <ol class="series-nav-list">
+  {{- range $pages }}
+    {{- if eq .Permalink $cur.Permalink }}
+    <li class="series-nav-current"><strong>{{ .Title }}</strong> <span class="series-nav-here">(вы здесь)</span></li>
+    {{- else }}
+    <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+    {{- end }}
+  {{- end }}
+  </ol>
+</nav>
+{{- end -}}
+{{- end -}}

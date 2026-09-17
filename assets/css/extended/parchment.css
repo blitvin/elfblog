@@ -39,6 +39,12 @@ body {
   --content:   var(--ink);
   --entry:     var(--parchment-deep);
   --border:    var(--parchment-edge);
+  /* PaperMod paints TOC, tag chips and prev/next navigation with --code-bg
+     (light grey / dark grey depending on theme mode); on parchment they should
+     be a deeper parchment inset regardless of mode. Fenced code keeps the dark
+     Chroma "dracula" background for every block, highlighted or not. */
+  --code-bg:       var(--parchment-deep);
+  --code-block-bg: #282a36;
 
   position: relative;
   margin-top: 44px;
@@ -132,11 +138,44 @@ body {
   background: rgba(120, 92, 45, 0.14);   /* inline code: sepia wash */
   color: #4d3313;
 }
-/* Fenced blocks keep the dark Chroma style (readable "slate" on parchment) */
-.post-content pre code { background: transparent; color: inherit; }
+/* Fenced blocks keep the dark Chroma style (readable "slate" on parchment).
+   The text colour must be set explicitly: a block without a language tag has
+   no inline Chroma colours, and `inherit` would give dark ink on dark slate. */
+.post-content pre code { background: transparent; color: #f8f8f2; }
 .post-content .highlight, .post-content pre {
   border-radius: 6px;
   box-shadow: 0 2px 8px rgba(40, 30, 12, 0.35);
+}
+
+/* List-page pagination («Предыдущая» / «Следующая» под списком статей).
+   PaperMod paints these as color:var(--theme) on background:var(--primary),
+   and .main remaps those to transparent ink-on-ink — i.e. invisible text on a
+   near-black pill. Keep the pill shape, drop the fill. */
+.pagination a {
+  background: transparent;
+  color: var(--ink-link);
+  border: 1px solid var(--parchment-edge);
+  text-decoration: none;
+}
+.pagination a:hover {
+  background: rgba(201, 172, 116, 0.35);
+  color: var(--ink);
+}
+
+/* Prev/next post navigation, TOC box and tag chips: parchment inset with
+   ink text, whatever theme mode PaperMod thinks it is in. */
+.paginav,
+.post-tags a,
+details.toc {
+  background: var(--parchment-deep);
+  border: 1px solid var(--parchment-edge);
+  color: var(--ink);
+}
+.paginav a { color: var(--ink); }
+.paginav .title { color: var(--ink-soft); }
+.paginav a:hover,
+.post-tags a:hover {
+  background: rgba(201, 172, 116, 0.45);
 }
 
 /* Images in posts: mounted-plate look */

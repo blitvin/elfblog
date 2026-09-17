@@ -1,3 +1,6 @@
 public/
 resources/
 comentario/secrets.yaml
+.hugo_build.lock
+swag/
+README.md

@@ -1,0 +1,56 @@
+/* ==========================================================================
+   Series navigation box (rendered by layouts/_shortcodes/series-nav.html).
+   Uses the parchment palette variables defined in parchment.css.
+   ========================================================================== */
+
+.series-nav {
+  margin: 1.2rem 0 1.6rem;
+  padding: 0.9rem 1.2rem;
+  border: 1px solid var(--parchment-edge, #c9ac74);
+  border-left: 5px solid var(--ink-link, #7c471c);
+  border-radius: 6px;
+  background: var(--parchment-deep, #e7d3a6);
+  color: var(--ink, #3a2d18);
+  font-size: 0.95em;
+}
+
+.series-nav-title {
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.series-nav-list {
+  margin: 0 0 0 1.4rem;
+  padding: 0;
+}
+
+.series-nav-list li {
+  margin: 0.15rem 0;
+}
+
+.series-nav-current {
+  color: var(--ink, #3a2d18);
+}
+
+.series-nav-here {
+  color: var(--ink-soft, #6b5a3e);
+  font-size: 0.9em;
+}
+
+.series-nav-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.5rem;
+  justify-content: space-between;
+}
+
+.series-nav-compact .series-nav-all {
+  flex-basis: 100%;
+  margin-top: 0.3rem;
+  color: var(--ink-soft, #6b5a3e);
+}
+
+.series-nav a {
+  color: var(--ink-link, #7c471c);
+  text-decoration: underline;
+}
