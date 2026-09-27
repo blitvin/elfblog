@@ -56,7 +56,9 @@ docker exec -u www-data flibusta-fpm /tools/update_daily.sh
 | `/tools/app_reindex.sh` | Сканирование ZIP | admin + db | быстрый: читает только имена файлов |
 | `/tools/add_torrent_books.sh <tmpdir> <magnet или .torrent>` | Добавить книги из торрента | admin | `tmpdir` нужно создать самому в `/cache/tmp` |
 | `php /tools/merge_local_books.php` | (часть импорта) | — | переносит добавленные вручную книги обратно после импорта |
-| `php /tools/update_zip_list.php` | (часть сканирования) | — | сам индексатор, без блокировок |
+| `php /tools/update_zip_list.php` | (часть сканирования) | — | сам индексатор: заполняет таблицу `book_zip` и файл `/cache/zip_index.php`, без блокировок |
+| `php /tools/build_zip_index.php` | — | — | собирает `/cache/zip_index.php` из таблицы `book_zip`, если файла нет; запускается при старте контейнера. С ключом `--force` перестроит существующий |
+| `php /tools/cache_bump.php` | (часть импорта и сканирования) | — | сбрасывает кэш описаний книг в Redis. Без Redis — ничего не делает и завершается успешно |
 
 «admin» — общая блокировка операций (`/cache/locks/adminop.lock`): второй
 скрипт одновременно не запустится и завершится с сообщением `failed to obtain
@@ -192,5 +194,28 @@ docker exec -u www-data flibusta-fpm sh -c \
 
 Всё, что в `/cache`, доступно и с хоста по пути смонтированной директории —
 `docker exec` для чтения логов не обязателен.
+
+## Диагностика: сколько запросов к базе делает страница
+
+Переменная окружения `FLIBUSTA_DEBUG_DB=true` добавляет в лог контейнера по
+строке на каждый запрос:
+
+```bash
+docker logs -f flibusta-fpm | grep dbstats
+```
+
+```
+dbstats /fb2.php?id=123 connected=0 statements=0
+dbstats /book/view/123 connected=1 statements=4
+```
+
+`connected` показывает, открывалось ли вообще соединение с Postgres,
+`statements` — сколько запросов выполнено. Полезно, чтобы убедиться, что кэш
+работает, или найти страницу, которая внезапно стала делать слишком много
+запросов. Подробности — в
+[статье о кэше и производительности]({{< relref "/posts/flibusta-at-home-performance/index.md" >}}).
+
+В обычной работе переменную держите выключенной: она пишет строку на каждый
+запрос, включая каждую картинку.
 
 {{< series-nav compact=true >}}
