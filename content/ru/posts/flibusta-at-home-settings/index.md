@@ -4,7 +4,7 @@ date: 2026-09-17T06:20:00+03:00
 draft: false
 topics: ["Flibusta-at-home"]
 series: ["Flibusta-at-home: руководство"]
-series_order: 12
+series_order: 13
 tags: ["flibusta", "usage"]
 summary: "Персональные настройки Flibusta-at-home: смена пароля, страница после входа, режим открытия книги, вкладка автора по умолчанию, скрытые жанры, а также «Запомнить меня», полка и сохранение позиции чтения"
 ---

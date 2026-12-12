@@ -4,7 +4,7 @@ date: 2026-09-17T06:10:00+03:00
 draft: false
 topics: ["Flibusta-at-home"]
 series: ["Flibusta-at-home: руководство"]
-series_order: 13
+series_order: 14
 tags: ["flibusta", "opds", "e-reader", "usage"]
 summary: "Как подключить приложение-читалку к Flibusta-at-home по OPDS: адрес каталога, аутентификация, что есть в каталоге, форматы для Kindle и Kobo, особенности популярных приложений и типичные проблемы"
 ---

@@ -34,8 +34,11 @@ summary: "Настройка fail2ban для Flibusta-at-home: формат ло
 ## Лог попыток входа
 
 Все **неудачные** попытки дополнительно пишутся в текстовый файл внутри
-контейнера `/cache/login_attempts/flibusta_login_attempts.log`, то есть на
-хосте — `<директория cache>/login_attempts/flibusta_login_attempts.log`.
+контейнера `/workspace/login_attempts/flibusta_login_attempts.log`, то есть на
+хосте — `<директория workspace>/login_attempts/flibusta_login_attempts.log`.
+В версиях 1.x он лежал в `/cache/login_attempts/`; если Вы обновились, поправьте
+пути в fail2ban и logrotate (см.
+[чеклист перехода на 2.x]({{< relref "/posts/flibusta-at-home-migration-v2/index.md" >}})).
 Формат строки:
 
 ```
@@ -92,7 +95,7 @@ ignoreregex =
 `: user=`. Проверить фильтр на реальном логе:
 
 ```bash
-fail2ban-regex /opt/flibusta/cache/login_attempts/flibusta_login_attempts.log \
+fail2ban-regex /opt/flibusta/workspace/login_attempts/flibusta_login_attempts.log \
                /etc/fail2ban/filter.d/flibusta.conf
 ```
 
@@ -117,11 +120,11 @@ chain     = DOCKER-USER
 ```
 
 Шаблон ожидает лог в `/var/log/flibusta/`. Либо укажите в `logpath` реальный
-путь внутри директории `cache`, либо сделайте символическую ссылку, чтобы
+путь внутри директории `workspace`, либо сделайте символическую ссылку, чтобы
 не привязывать конфиг fail2ban к расположению библиотеки:
 
 ```bash
-sudo ln -s /opt/flibusta/cache/login_attempts /var/log/flibusta
+sudo ln -s /opt/flibusta/workspace/login_attempts /var/log/flibusta
 ```
 
 `maxretry = 5` за `findtime = 10m` согласуется с внутренней блокировкой
@@ -177,8 +180,18 @@ sudo fail2ban-client set flibusta unbanip 203.0.113.7
 `/etc/logrotate.d/flibusta` (шаблон в репозитории — `logrotate.conf`):
 
 ```
-/opt/flibusta/cache/login_attempts/flibusta_login_attempts.log {
+/opt/flibusta/workspace/login_attempts/flibusta_login_attempts.log {
     size 1M
+    missingok
+    rotate 3
+    compress
+    copytruncate
+    notifempty
+}
+
+# журналы операций: импорт, сканирование, проверки кэша
+/opt/flibusta/workspace/log/*.log {
+    size 5M
     missingok
     rotate 3
     compress

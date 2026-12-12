@@ -4,7 +4,7 @@ date: 2026-09-17T05:50:00+03:00
 draft: false
 topics: ["Flibusta-at-home"]
 series: ["Flibusta-at-home: руководство"]
-series_order: 16
+series_order: 17
 tags: ["flibusta", "troubleshooting", "docker"]
 summary: "Справочник по симптомам: контейнер не стартует, 502 и пустая страница, вход по кругу, доверенная сеть не работает, библиотека «на техобслуживании» или недоступна из-за Redis, книга не открывается, нет обложек, права на файлы, конвертация, обновления не качаются"
 ---
@@ -73,8 +73,21 @@ docker compose logs --tail 100 swag       # (или ваш reverse proxy)
 прав `CREATEROLE` / `CREATEDB`, либо роль `flibusta` есть, но пароль в
 `FLIBUSTA_DBPASSWORD_FILE` не тот, что был при создании.
 
-**`FATAL: directory /flibusta with books is not found`** — не смонтирован
-том с архивами. Директория должна существовать, даже пустая.
+**`WARNING: no Flibusta archives`** — не смонтирован том с архивами
+(`/libraries/flibusta`, в версиях 1.x — `/flibusta`). Библиотека запустится, но
+книги будет брать только с зеркала, если включено скачивание на лету.
+
+**`WARNING: running in COMPATIBILITY MODE with the old volume layout`** —
+образ версии 2.x запущен с томами версии 1.x (`/flibusta` и `/cache`).
+Библиотека работает, но новые данные складывает внутрь `/cache`. Ниже в логе
+перечислены тома, которые нужно добавить; то же предупреждение видно на
+странице «Сервис». Как это сделать — в
+[чеклисте перехода на 2.x]({{< relref "/posts/flibusta-at-home-migration-v2/index.md" >}}).
+
+**`migrate_layout: WARNING: … already exists, … left in place`** — при
+переходе на 2.x файл с тем же именем уже был в новом томе, и старый оставлен
+на месте. Сравните оба файла и удалите лишний руками; полный журнал переноса
+— в `/workspace/log/migrate_layout.log`.
 
 **Контейнер стартует, но в логе `Flibusta DB connection failed`** — то же,
 что предыдущее, но уже из PHP: пароль пользователя `flibusta` не совпадает.
@@ -248,8 +261,8 @@ docker exec -u www-data flibusta-fpm php /tools/cache_bump.php
 - Не выполнено «Сканирование ZIP» после добавления архивов. Выполните.
 - Архив есть, но не проиндексирован: имя не по схеме (нужен дефис, `.zip`,
   подстрока `fb2` для fb2-архивов) или нет прав на чтение для uid 82.
-  Смотрите `/cache/log/update_zip_list.log`, таблицу `book_zip` и файл
-  `/cache/zip_index.php` — именно из него библиотека берёт соответствие
+  Смотрите `/workspace/log/update_zip_list.log`, таблицу `book_zip` и файл
+  `/workspace/zip_index.php` — именно из него библиотека берёт соответствие
   «книга → архив». Сканирование перестраивает и таблицу, и файл; если они
   разошлись (например, файл удалили руками), достаточно перезапустить
   контейнер или выполнить `docker exec -u www-data flibusta-fpm php
@@ -267,10 +280,6 @@ docker exec -u www-data flibusta-fpm php /tools/cache_bump.php
   docker exec flibusta-fpm curl -sI "$FLIBUSTA_URL" | head -1
   ```
 
-**Книга большая и предлагается только скачать.** fb2 крупнее
-`MAX_FB2_SIZE_2_DISPLAY` (по умолчанию 100 МБ) в браузере не рендерится —
-намеренно.
-
 **Скачивание в epub/kfx/azw8 отдаёт ошибку.** В логе контейнера будет
 `fb2.php fbc failed for book …` с выводом конвертера — как правило, это
 битый fb2 (невалидный XML). Скачайте fb2 как есть и конвертируйте
@@ -279,7 +288,8 @@ docker exec -u www-data flibusta-fpm php /tools/cache_bump.php
 ## Нет обложек
 
 - Не запускалась «Скачать обложки» — обложки берутся из архивов
-  `lib.b.attached.zip` (книги) и `lib.a.attached.zip` (авторы) в `/cache`.
+  `lib.b.attached.zip` (книги) и `lib.a.attached.zip` (авторы) в
+  `/libraries/local/attached`.
 - Обложка отсутствовала при прошлом обращении, и библиотека это
   **запомнила**: в `/cache/covers/<id>.none` ставится отметка, чтобы не
   искать снова. Отметка автоматически теряет силу, когда архив обложек
@@ -291,25 +301,26 @@ docker exec -u www-data flibusta-fpm php /tools/cache_bump.php
 
 ## Ошибки прав доступа: «Permission denied», операции молча не работают
 
-Всё в `/cache` и `/sql` должно принадлежать uid 82. Обычные причины
+Всё в `/libraries/local`, `/workspace`, `/cache` и `/sql` должно
+принадлежать uid 82. Обычные причины
 нарушения: файлы созданы `docker exec` без `-u www-data`, директории
 скопированы с другого хоста `rsync` без сохранения владельца, том NAS с
 принудительным владельцем. Лечение:
 
 ```bash
-docker restart flibusta-fpm      # entrypoint делает chown -R www-data /cache /sql
+docker restart flibusta-fpm      # entrypoint делает chown -R www-data для этих томов
 ```
 
-или на хосте `chown -R 82:82 /opt/flibusta/cache /opt/flibusta/sql`. Для
-`/flibusta` достаточно права чтения; проверка изнутри контейнера:
+или на хосте `chown -R 82:82 /opt/flibusta/{local,workspace,cache,sql}`. Для
+`/libraries/flibusta` достаточно права чтения; проверка изнутри контейнера:
 
 ```bash
-docker exec -u www-data flibusta-fpm sh -c 'ls /flibusta | head; touch /cache/tmp/probe && echo cache OK'
+docker exec -u www-data flibusta-fpm sh -c 'ls /libraries/flibusta | head; for d in /libraries/local /workspace /cache /sql; do touch $d/.probe && rm $d/.probe && echo "$d OK"; done'
 ```
 
 ## Импорт дампа падает
 
-Смотрите `/cache/log/dbupdate.log`. Частые причины:
+Смотрите `/workspace/log/dbupdate.log`. Частые причины:
 
 - **Нет места** в `/sql`: дампы распаковываются на месте, нужно несколько
   гигабайт сверх размера `.gz`.
@@ -319,12 +330,12 @@ docker exec -u www-data flibusta-fpm sh -c 'ls /flibusta | head; touch /cache/tm
 - Импорт прерван — запустите ещё раз, он идемпотентен.
 
 Если дампы скачались не полностью («Скачать базу» прервалась), удалите
-битый `.gz` из `/sql` и файл с тем же именем из `/cache/etag/`, иначе
+битый `.gz` из `/sql` и файл с тем же именем из `/workspace/etag/`, иначе
 библиотека решит, что версия актуальна, и не перекачает.
 
 ## «Скачать последние обновления» ничего не скачивает
 
-- Перед скачиванием сравнивается ETag с сохранённым в `/cache/etag/`;
+- Перед скачиванием сравнивается ETag с сохранённым в `/workspace/etag/`;
   `local version of … remains current` в выводе означает «уже есть».
   Чтобы принудительно перекачать файл, удалите его ETag-файл.
 - Флибуста недоступна с сервера — см. проверку `curl` выше. В России доступ

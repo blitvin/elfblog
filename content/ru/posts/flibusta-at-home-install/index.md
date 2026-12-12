@@ -47,22 +47,28 @@ Postgres, ни reverse proxy — их придётся поднять, это о
 
 ## Шаг 1. Директории на хосте
 
-Контейнеру нужны четыре точки монтирования:
+Контейнеру нужны шесть точек монтирования (раскладка томов версии 2.x; если
+Вы обновляетесь с 1.x, см. [чеклист перехода]({{< relref "/posts/flibusta-at-home-migration-v2/index.md" >}})):
 
 | На хосте | В контейнере | Назначение | Права |
 |---|---|---|---|
-| `/opt/flibusta/books` | `/flibusta` (только чтение) | zip-архивы книг Флибусты | чтение для uid 82 |
+| `/opt/flibusta/books` | `/libraries/flibusta` (только чтение) | zip-архивы книг Флибусты | чтение для uid 82 |
+| `/opt/flibusta/local` | `/libraries/local` | книги, добавленные через «Добавить книгу»; `daily/` — ежедневные обновления и архивы из торрентов; `attached/` — архивы обложек и фотографий авторов | запись для uid 82 |
+| `/opt/flibusta/workspace` | `/workspace` | рабочие файлы: статус операций, журналы, лог попыток входа, блокировки, индекс архивов | запись для uid 82 |
+| `/opt/flibusta/cache` | `/cache` | только кэш: распакованные и сконвертированные книги, PDF, обложки. Можно удалить в любой момент, размер можно ограничить | запись для uid 82 |
 | `/opt/flibusta/sql` | `/sql` | сюда скачиваются дампы БД | запись для uid 82 |
-| `/opt/flibusta/cache` | `/cache` | рабочие данные: обложки, локально скачанные книги, логи, статус операций | запись для uid 82 |
 | `/opt/flibusta/secrets` | `/run/secrets/*` (через Docker secrets) | файлы с паролями | чтение для uid 82 |
+
+Все тома с правом записи должны быть смонтированы: каталог, который не
+смонтирован, окажется внутри контейнера и пропадёт при его пересоздании.
 
 PHP в образе работает от пользователя `www-data` с **uid 82** (это стандарт
 образа `php:fpm-alpine`). На хосте такого пользователя, скорее всего, нет —
 это нормально, права выдаются по числовому id:
 
 ```bash
-sudo mkdir -p /opt/flibusta/{books,sql,cache,secrets}
-sudo chown -R 82:82 /opt/flibusta/sql /opt/flibusta/cache
+sudo mkdir -p /opt/flibusta/{books,local,workspace,cache,sql,secrets}
+sudo chown -R 82:82 /opt/flibusta/{local,workspace,cache,sql}
 sudo chmod -R o+rX /opt/flibusta/books      # книги достаточно сделать читаемыми
 ```
 
@@ -76,8 +82,9 @@ pdf, djvu, epub…) и `f.n-…zip` / `f.fb2.…zip` (новые поступл�
 распаковывая**.
 
 На этом этапе можно ограничиться частью архива (например, только fb2) или даже
-пустой директорией — она обязана существовать, иначе контейнер завершится с
-ошибкой `FATAL: directory /flibusta with books is not found`. Торренты можно
+пустой директорией. Без архивов контейнер запустится, но предупредит в логе
+(`no Flibusta archives`): книги тогда берутся только с зеркала, если включено
+[скачивание на лету]({{< relref "/posts/flibusta-at-home-on-demand/index.md" >}}). Торренты можно
 докачивать и позже, прямо из веб-интерфейса (раздел «Сервис», см. статью об
 [административных разделах]({{< relref "/posts/flibusta-at-home-admin/index.md" >}})).
 
@@ -135,7 +142,7 @@ docker network create --subnet 172.101.0.0/16 flibusta_net
 ```yaml
 services:
   flibusta-fpm:
-    image: blitvin/flibusta-at-home
+    image: blitvin/flibusta-at-home:2   # мажорная версия; 2 — раскладка томов /libraries, /workspace, /cache
     container_name: flibusta-fpm
     working_dir: /application
     restart: unless-stopped
@@ -148,7 +155,6 @@ services:
       - FLIBUSTA_DBHOST=postgres     # имя контейнера Postgres
       - FLIBUSTA_DBPASSWORD_FILE=/run/secrets/FLIBUSTA_PWD
       - POSTGRES_ADMIN_DBPASSWORD_FILE=/run/secrets/POSTGRES_ADMIN_PWD
-      - MAX_FB2_SIZE_2_DISPLAY=100000000
       - FLIBUSTA_APP_ADMIN=flibustadmin
       - FLIBUSTA_APP_ADMIN_PASSWORD_FILE=/run/secrets/FLIBUSTA_APP_ADMIN_PWD
       - FLIBUSTA_TRUSTED_NET=192.168.1.0/24
@@ -157,14 +163,18 @@ services:
       # Необязательно: сессии и кэш в Redis. Пока эта строка закомментирована,
       # сессии хранятся в Postgres и кэш не используется.
       # - FLIBUSTA_REDIS_HOST=redis
+      # Необязательно: предельный размер /cache, см. статью о кэше.
+      # - FLIBUSTA_CACHE_MAX_SIZE=20G
     networks:
       flibusta_net:
         ipv4_address: 172.101.0.101
       postgres_db_net:
     volumes:
-      - /opt/flibusta/books:/flibusta:ro
-      - /opt/flibusta/sql:/sql
+      - /opt/flibusta/books:/libraries/flibusta:ro
+      - /opt/flibusta/local:/libraries/local
+      - /opt/flibusta/workspace:/workspace
       - /opt/flibusta/cache:/cache
+      - /opt/flibusta/sql:/sql
       - flibusta_public_files:/public_mountpoint
     secrets:
       - FLIBUSTA_PWD
@@ -188,6 +198,11 @@ networks:
 volumes:
   flibusta_public_files:
 ```
+
+Про тег образа: `:2` означает «последняя версия 2.x». Мажорная версия меняется,
+только когда обновление требует Ваших действий (как переход с 1.x на 2.x,
+изменивший тома), поэтому `:2` можно спокойно обновлять автоматически, а `:latest`
+однажды перескочит на следующую мажорную версию без предупреждения.
 
 Про закомментированную строку `FLIBUSTA_REDIS_HOST`: библиотека умеет хранить
 сессии и кэш в Redis, и это заметно снижает нагрузку на базу. Для первой
@@ -267,17 +282,20 @@ docker compose logs -f flibusta-fpm
 2. если роли `flibusta` в Postgres нет — подключается административным
    аккаунтом и создаёт пользователя, базу, таблицы и индексы
    (`tools/postgres_init.sql`);
-3. создаёт структуру `/cache` и пустой лог попыток входа;
+3. проверяет тома (`tools/migrate_layout.sh`): на новой установке создаёт
+   структуру `/libraries/local`, `/workspace` и `/cache` и пустой лог попыток
+   входа, на установке версии 1.x переносит данные в новые тома;
 4. синхронизирует статику в `/public_mountpoint`;
 5. применяет миграции схемы (`tools/postgres_migration.sql`, лог в
-   `/cache/log/postgres_migration.log`);
+   `/workspace/log/postgres_migration.log`);
 6. заводит администратора `FLIBUSTA_APP_ADMIN`, если его ещё нет;
-7. строит индекс zip-архивов `/cache/zip_index.php`, если его нет (на первом
+7. строит индекс zip-архивов `/workspace/zip_index.php`, если его нет (на первом
    запуске база пуста, так что индекс появится после «Сканирования ZIP»);
 8. запускает `php-fpm`.
 
 В логе должно быть `Migration proceeded` и `Ensuring admin user … exists`,
-без `FATAL`. Типичные проблемы на этом шаге: Postgres не в сети
+без `FATAL` и без предупреждения `COMPATIBILITY MODE` (оно значит, что
+какой-то из томов не смонтирован). Типичные проблемы на этом шаге: Postgres не в сети
 `postgres_db_net` (`… is unreachable`), у административного аккаунта нет
 прав `CREATEDB`/`CREATEROLE`, или пароль с переводом строки в конце.
 
@@ -312,7 +330,7 @@ docker compose logs -f flibusta-fpm
 4. **Скачать последние обновления** — ежедневные добавления Флибусты,
    которых ещё нет в Ваших торрент-архивах.
 5. **Сканирование ZIP** — после любого изменения набора архивов в
-   `/flibusta` или `/cache/local`.
+   `/libraries/flibusta` или `/libraries/local`.
 
 Ход выполнения виден на той же странице; она обновляется автоматически.
 
@@ -338,13 +356,13 @@ docker compose logs -f flibusta-fpm
 
 ## Чеклист
 
-- [ ] Директории `books`, `sql`, `cache`, `secrets` созданы; `sql` и `cache` доступны на запись uid 82
+- [ ] Директории `books`, `local`, `workspace`, `cache`, `sql`, `secrets` созданы; `local`, `workspace`, `cache` и `sql` доступны на запись uid 82
 - [ ] Архивы книг (или хотя бы пустая директория) в `books`
 - [ ] Три файла паролей без `\n` в конце, права 400, владелец 82
 - [ ] Сети `postgres_db_net` и `flibusta_net` созданы; Postgres подключён к первой
 - [ ] `docker-compose.yml` заполнен: `FLIBUSTA_DBHOST`, `FLIBUSTA_WEBROOT`, `FLIBUSTA_TRUSTED_NET`, `TZ`, пути томов
 - [ ] Reverse proxy: том статики, сеть `flibusta_net`, конфиг subdomain/subfolder, сертификат и DNS
-- [ ] `docker compose up -d`, в логе нет `FATAL`
+- [ ] `docker compose up -d`, в логе нет `FATAL` и `COMPATIBILITY MODE`
 - [ ] Reverse proxy перезапущен
 - [ ] Вход администратором по HTTPS, «Сервис»: скачать базу → обновить базу → обложки → обновления → скан ZIP
 - [ ] Созданы пользователи-читатели

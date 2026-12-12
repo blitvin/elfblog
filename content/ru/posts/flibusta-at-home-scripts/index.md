@@ -25,7 +25,7 @@ docker exec -u www-data flibusta-fpm /tools/update_daily.sh
 ```
 
 Ключевой момент — `-u www-data`. Внутри контейнера php-fpm работает от
-пользователя `www-data` (uid 82), и всё в `/cache` и `/sql` принадлежит ему.
+пользователя `www-data` (uid 82), и всё в `/workspace`, `/libraries/local`, `/cache` и `/sql` принадлежит ему.
 Если запустить скрипт от root (а `docker exec` по умолчанию делает именно
 так), созданные им файлы — скачанные дампы, обложки, файлы блокировок,
 лог — окажутся с владельцем root, и потом PHP не сможет их перезаписать.
@@ -35,7 +35,7 @@ docker exec -u www-data flibusta-fpm /tools/update_daily.sh
 
 Если это всё-таки случилось, вылечить просто: перезапуск контейнера
 (`docker restart flibusta-fpm`) — скрипт входа выполняет
-`chown -R www-data /cache /sql` при каждом старте.
+`chown -R www-data` этих каталогов при каждом старте.
 
 Имя контейнера `flibusta-fpm` задано в `container_name` шаблона. В
 устаревшей конфигурации all-in-one контейнер называется
@@ -52,17 +52,18 @@ docker exec -u www-data flibusta-fpm /tools/update_daily.sh
 | `/tools/getsql.sh` | Скачать базу данных | admin | пропускает файлы с неизменившимся ETag |
 | `/tools/app_import_sql.sh` | Обновить базу данных | admin + db | библиотека в режиме техобслуживания на время выполнения |
 | `/tools/getcovers.sh` | Скачать обложки | admin | проверяет скачанные архивы через `unzip -t` |
-| `/tools/update_daily.sh` | Скачать последние обновления | admin | кладёт архивы в `/cache/local`; чистит ETag-записи старше 90 дней |
+| `/tools/update_daily.sh` | Скачать последние обновления | admin | кладёт архивы в `/libraries/local/daily`; чистит ETag-записи старше 90 дней |
 | `/tools/app_reindex.sh` | Сканирование ZIP | admin + db | быстрый: читает только имена файлов |
-| `/tools/add_torrent_books.sh <tmpdir> <magnet или .torrent>` | Добавить книги из торрента | admin | `tmpdir` нужно создать самому в `/cache/tmp` |
+| `/tools/add_torrent_books.sh <tmpdir> <magnet или .torrent>` | Добавить книги из торрента | admin | `tmpdir` нужно создать самому в `/workspace/tmp` |
 | `php /tools/merge_local_books.php` | (часть импорта) | — | переносит добавленные вручную книги обратно после импорта |
-| `php /tools/update_zip_list.php` | (часть сканирования) | — | сам индексатор: заполняет таблицу `book_zip` и файл `/cache/zip_index.php`, без блокировок |
-| `php /tools/build_zip_index.php` | — | — | собирает `/cache/zip_index.php` из таблицы `book_zip`, если файла нет; запускается при старте контейнера. С ключом `--force` перестроит существующий |
+| `php /tools/update_zip_list.php` | (часть сканирования) | — | сам индексатор: заполняет таблицу `book_zip` и файл `/workspace/zip_index.php`, без блокировок |
+| `php /tools/build_zip_index.php` | — | — | собирает `/workspace/zip_index.php` из таблицы `book_zip`, если файла нет; запускается при старте контейнера. С ключом `--force` перестроит существующий |
+| `php /tools/cache_sweep.php` | — | — | пересчитывает размер `/cache` и, если он больше `FLIBUSTA_CACHE_MAX_SIZE`, удаляет давно не использованные файлы. Обычно запускается сам, см. [статью о кэше]({{< relref "/posts/flibusta-at-home-performance/index.md" >}}) |
 | `php /tools/cache_bump.php` | (часть импорта и сканирования) | — | сбрасывает кэш описаний книг в Redis. Без Redis — ничего не делает и завершается успешно |
 
-«admin» — общая блокировка операций (`/cache/locks/adminop.lock`): второй
+«admin» — общая блокировка операций (`/workspace/locks/adminop.lock`): второй
 скрипт одновременно не запустится и завершится с сообщением `failed to obtain
-admin op lock`. «db» — блокировка БД (`/cache/locks/dbupdate.lock`): пока
+admin op lock`. «db» — блокировка БД (`/workspace/locks/dbupdate.lock`): пока
 она удерживается, веб-интерфейс показывает страницу техобслуживания. Обе
 блокировки — `flock`, снимаются автоматически при завершении процесса, в том
 числе аварийном.
@@ -73,13 +74,13 @@ admin op lock`. «db» — блокировка БД (`/cache/locks/dbupdate.loc
 ## Показывать ход выполнения в веб-интерфейсе
 
 Веб-интерфейс определяет «идёт операция» по блокировке, а текст берёт из
-файла `/cache/status`. Если скрипт запущен через `docker exec`, страница
+файла `/workspace/status`. Если скрипт запущен через `docker exec`, страница
 «Сервис» покажет спиннер, но с текстом *предыдущей* операции. Чтобы
 администратор в браузере видел актуальный вывод, перенаправьте stdout в тот
 же файл:
 
 ```bash
-docker exec -u www-data flibusta-fpm sh -c '/tools/update_daily.sh > /cache/status 2>&1'
+docker exec -u www-data flibusta-fpm sh -c '/tools/update_daily.sh > /workspace/status 2>&1'
 ```
 
 Обёртка `sh -c` нужна, чтобы перенаправление выполнилось внутри контейнера,
@@ -102,13 +103,13 @@ sudo crontab -e
 
 ```cron
 # Flibusta-at-home: ежедневные обновления и пересканирование архивов, 04:10
-10 4 * * * docker exec -u www-data flibusta-fpm sh -c '/tools/update_daily.sh > /cache/status 2>&1 && /tools/app_reindex.sh >> /cache/status 2>&1'
+10 4 * * * docker exec -u www-data flibusta-fpm sh -c '/tools/update_daily.sh > /workspace/status 2>&1 && /tools/app_reindex.sh >> /workspace/status 2>&1'
 
 # Flibusta-at-home: свежий дамп БД и полный импорт, понедельник 03:00
-0 3 * * 1 docker exec -u www-data flibusta-fpm sh -c '/tools/getsql.sh > /cache/status 2>&1 && /tools/app_import_sql.sh >> /cache/status 2>&1'
+0 3 * * 1 docker exec -u www-data flibusta-fpm sh -c '/tools/getsql.sh > /workspace/status 2>&1 && /tools/app_import_sql.sh >> /workspace/status 2>&1'
 
 # Flibusta-at-home: обложки, первое число месяца
-30 3 1 * * docker exec -u www-data flibusta-fpm sh -c '/tools/getcovers.sh > /cache/status 2>&1'
+30 3 1 * * docker exec -u www-data flibusta-fpm sh -c '/tools/getcovers.sh > /workspace/status 2>&1'
 ```
 
 Несколько замечаний:
@@ -121,7 +122,7 @@ sudo crontab -e
   минут (зависит от диска и процессора). Ставьте его на время, когда никто не
   читает.
 - Время в cron — часовой пояс хоста, а не контейнера.
-- Вывод cron-задания уходит в `/cache/status` и виден в «Сервисе» как «лог
+- Вывод cron-задания уходит в `/workspace/status` и виден в «Сервисе» как «лог
   последней операции». Если хочется получать письма об ошибках, уберите
   перенаправление `2>&1` — stderr тогда пойдёт в почту cron.
 
@@ -136,8 +137,8 @@ sudo crontab -e
 Лечится повторным полным импортом с консоли:
 
 ```bash
-docker exec -u www-data flibusta-fpm sh -c '/tools/app_import_sql.sh > /cache/status 2>&1'
-docker exec -u www-data flibusta-fpm tail -f /cache/log/dbupdate.log
+docker exec -u www-data flibusta-fpm sh -c '/tools/app_import_sql.sh > /workspace/status 2>&1'
+docker exec -u www-data flibusta-fpm tail -f /workspace/log/dbupdate.log
 ```
 
 Дампы уже лежат в `/sql`, скачивать заново не нужно (если `.gz` уже
@@ -185,14 +186,16 @@ docker exec -u www-data flibusta-fpm sh -c \
 | Что | Где |
 |---|---|
 | лог контейнера (старт, инициализация БД, ошибки PHP через `error_log`) | `docker logs flibusta-fpm` |
-| импорт дампа | `/cache/log/dbupdate.log` |
-| индексация архивов | `/cache/log/update_zip_list.log` |
-| миграции схемы при старте | `/cache/log/postgres_migration.log` |
-| последняя операция из «Сервиса» или cron | `/cache/status` |
-| неудачные попытки входа | `/cache/login_attempts/flibusta_login_attempts.log` |
+| импорт дампа | `/workspace/log/dbupdate.log` |
+| индексация архивов | `/workspace/log/update_zip_list.log` |
+| миграции схемы при старте | `/workspace/log/postgres_migration.log` |
+| последняя операция из «Сервиса» или cron | `/workspace/status` |
+| неудачные попытки входа | `/workspace/login_attempts/flibusta_login_attempts.log` |
+| переход на раскладку томов 2.x | `/workspace/log/migrate_layout.log` |
+| проверки размера кэша | `/workspace/log/cache_sweep.log` |
 | доступ и ошибки nginx | у reverse proxy; в шаблонах — `flibusta.access.log` и `flibusta.error.log` |
 
-Всё, что в `/cache`, доступно и с хоста по пути смонтированной директории —
+Всё, что в `/workspace`, доступно и с хоста по пути смонтированной директории —
 `docker exec` для чтения логов не обязателен.
 
 ## Диагностика: сколько запросов к базе делает страница
