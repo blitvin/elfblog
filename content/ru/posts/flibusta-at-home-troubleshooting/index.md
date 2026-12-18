@@ -311,7 +311,7 @@ docker exec -u www-data flibusta-fpm php /tools/cache_bump.php
 docker restart flibusta-fpm      # entrypoint делает chown -R www-data для этих томов
 ```
 
-или на хосте `chown -R 82:82 /opt/flibusta/{local,workspace,cache,sql}`. Для
+или на хосте `chown -R 82:82 /opt/flibusta/{libraries/local,workspace,cache,sql}`. Для
 `/libraries/flibusta` достаточно права чтения; проверка изнутри контейнера:
 
 ```bash

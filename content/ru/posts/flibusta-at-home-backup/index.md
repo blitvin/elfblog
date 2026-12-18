@@ -83,7 +83,7 @@ docker exec -u www-data flibusta-fpm sh -c '. /tools/dbinit.sh; \
 
 ```bash
 # одно-книжные zip из раздела «Добавить»; daily/ и attached/ можно скачать заново
-tar czf flibusta-local-$(date +%F).tgz -C /opt/flibusta/local --exclude=./daily --exclude=./attached .
+tar czf flibusta-local-$(date +%F).tgz -C /opt/flibusta/libraries/local --exclude=./daily --exclude=./attached .
 cp -a /opt/flibusta/docker-compose.yml /opt/flibusta/secrets /backup/
 ```
 

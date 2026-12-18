@@ -26,7 +26,8 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
 
 | Версия 1.x | Версия 2.x | Что там лежит |
 |---|---|---|
-| `/flibusta` | `/libraries/flibusta` (только чтение) | архивы Флибусты |
+| — | `/libraries` | новый том для книг; `local/` — его подкаталог |
+| `/flibusta` | `/libraries/flibusta` (только чтение, внутри `/libraries`) | архивы Флибусты |
 | `/cache/local/f.fb2.<id>-<id>.zip`, `f.usr-…` | `/libraries/local/` | книги из раздела «Добавить» |
 | `/cache/local/<архивы с диапазоном>.zip` | `/libraries/local/daily/` | ежедневные обновления и архивы из торрентов |
 | `/cache/lib.a.attached.zip`, `lib.b.attached.zip` | `/libraries/local/attached/` | архивы обложек и фотографий авторов |
@@ -76,7 +77,7 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
   ```
   Это одно-книжные zip с id от 10 000 000 — их больше нигде нет.
 - [ ] **Решите, где будут новые каталоги, и проверьте место.** Если
-  `/libraries/local` и `/workspace` окажутся на той же файловой системе, что и
+  `/libraries` и `/workspace` окажутся на той же файловой системе, что и
   `/cache`, файлы переносятся мгновенно. Если на другой — копируются: архивы
   обложек весят несколько гигабайт, ежедневных архивов может быть ещё
   больше, и первый старт займёт минуты. Места на новом месте должно хватать
@@ -90,8 +91,8 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
 - [ ] Остановите контейнер: `docker compose stop flibusta-fpm`.
 - [ ] Создайте каталоги на хосте и дайте права uid 82:
   ```bash
-  sudo mkdir -p /opt/flibusta/{local,workspace}
-  sudo chown 82:82 /opt/flibusta/{local,workspace}
+  sudo mkdir -p /opt/flibusta/{libraries/local,workspace}
+  sudo chown 82:82 /opt/flibusta/{libraries/local,workspace}
   ```
 - [ ] Поменяйте тег образа на `:2`:
   ```yaml
@@ -100,16 +101,17 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
 - [ ] Поменяйте тома (было → стало):
   ```yaml
   volumes:
+    - /opt/flibusta/libraries:/libraries            # новый
     # было: - /opt/flibusta/books:/flibusta:ro
-    - /opt/flibusta/books:/libraries/flibusta:ro
-    - /opt/flibusta/local:/libraries/local          # новый
+    - /opt/flibusta/books:/libraries/flibusta:ro    # внутри /libraries
     - /opt/flibusta/workspace:/workspace            # новый
     - /opt/flibusta/cache:/cache                    # тот же каталог, что и раньше
     - /opt/flibusta/sql:/sql
     - flibusta_public_files:/public_mountpoint
   ```
   `/cache` должен остаться **тем же каталогом**, что и раньше: именно из
-  него контейнер забирает данные при переносе.
+  него контейнер забирает данные при переносе. Архивы монтируются внутрь
+  тома `/libraries` — Docker это умеет, порядок строк в `volumes:` не важен.
 - [ ] *(необязательно)* Ограничьте размер кэша и замените устаревшую
   переменную:
   ```yaml
@@ -120,7 +122,7 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
   ```
 - [ ] **Конфигурация all-in-one:** если Вы запускаете
   `docs_and_configs/all_in_one_config/docker-compose.yml` из репозитория,
-  после `git pull` в нём уже новые тома (`./local_books`, `./workspace`).
+  после `git pull` в нём уже новые тома (`./libraries`, `./workspace`).
   Если Вы правили этот файл, перенесите изменения в `volumes:` вручную.
 
 ## Всё, что вне контейнера
@@ -148,10 +150,10 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
   (теперь `/workspace/tmp`). Примеры — в
   [статье о скриптах и cron]({{< relref "/posts/flibusta-at-home-scripts/index.md" >}}).
 - [ ] **Бэкап.** Книги, добавленные вручную, теперь в
-  `/opt/flibusta/local` (корень, без `daily/` и `attached/`), а не в
+  `/opt/flibusta/libraries/local` (корень, без `daily/` и `attached/`), а не в
   `/opt/flibusta/cache/local`. `/cache` из бэкапа можно исключить целиком.
 - [ ] **Мониторинг места.** Если Вы следили за ростом `/cache`, теперь
-  растут `local/daily` (до ближайшего «Сканирования ZIP», которое удаляет
+  растут `libraries/local/daily` (до ближайшего «Сканирования ZIP», которое удаляет
   перекрытые архивы) и, если не задан предел, `cache/books`.
 
 ## Первый старт
@@ -193,6 +195,40 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
   старте из обновлённой таблицы, так что это не обязательно, но и не
   повредит.
 
+## Если Вы уже на 2.0.x
+
+В версии 2.0 отдельным томом монтировался `/libraries/local`, например
+`/opt/flibusta/local:/libraries/local`. Такая установка продолжает работать
+без изменений, но теперь рекомендуется монтировать томом весь `/libraries`.
+Перейти можно в любой момент:
+
+- [ ] Остановите контейнер: `docker compose stop flibusta-fpm`.
+- [ ] Перенесите каталог локальной библиотеки внутрь нового каталога
+  библиотек:
+  ```bash
+  sudo mkdir -p /opt/flibusta/libraries
+  sudo mv /opt/flibusta/local /opt/flibusta/libraries/local
+  ```
+- [ ] Поправьте тома:
+  ```yaml
+  volumes:
+    # было: - /opt/flibusta/local:/libraries/local
+    - /opt/flibusta/libraries:/libraries
+    - /opt/flibusta/books:/libraries/flibusta:ro    # без изменений
+  ```
+- [ ] Поправьте пути в бэкапе и мониторинге места, запустите контейнер и
+  проверьте, что открывается книга, добавленная вручную.
+
+Если `mv` забыть, контейнер стартует с пустым `local/`: книги из раздела
+«Добавить» останутся без файлов, а обложки и ежедневные обновления придётся
+скачивать заново. Ничего не удаляется — достаточно остановить контейнер и
+перенести каталог.
+
+**Конфигурация all-in-one:** там то же самое — после `git pull` вместо
+`./local_books` монтируется `./libraries`, поэтому перед перезапуском
+выполните в корне репозитория
+`mkdir -p libraries && mv local_books libraries/local`.
+
 ## Откат на 1.x
 
 Обратного переноса контейнер не делает. Если нужно вернуться:
@@ -200,9 +236,11 @@ summary: "Версия 2.x меняет раскладку томов: /flibusta
 1. Остановите контейнер и верните в docker-compose тег `:1` (или
    конкретный, например `:v1.4.3`) и старые тома: архивы — в `/flibusta:ro`,
    `/cache` — тот же каталог; новые тома уберите.
-2. Перенесите файлы обратно: содержимое `/opt/flibusta/local` (корень и
-   `daily/`) и `/opt/flibusta/cache/books` — в `/opt/flibusta/cache/local`,
-   `/opt/flibusta/local/attached/lib.*.attached.zip` — в `/opt/flibusta/cache`.
+2. Перенесите файлы обратно: содержимое `/opt/flibusta/libraries/local`
+   (корень и `daily/`) и `/opt/flibusta/cache/books` — в
+   `/opt/flibusta/cache/local`,
+   `/opt/flibusta/libraries/local/attached/lib.*.attached.zip` — в
+   `/opt/flibusta/cache`.
 3. Запустите контейнер и выполните «Сканирование ZIP» — оно перепишет пути в
    `book_zip` под старую раскладку.
 4. Верните пути в fail2ban, logrotate и cron.

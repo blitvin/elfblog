@@ -52,8 +52,8 @@ Postgres, ни reverse proxy — их придётся поднять, это о
 
 | На хосте | В контейнере | Назначение | Права |
 |---|---|---|---|
-| `/opt/flibusta/books` | `/libraries/flibusta` (только чтение) | zip-архивы книг Флибусты | чтение для uid 82 |
-| `/opt/flibusta/local` | `/libraries/local` | книги, добавленные через «Добавить книгу»; `daily/` — ежедневные обновления и архивы из торрентов; `attached/` — архивы обложек и фотографий авторов | запись для uid 82 |
+| `/opt/flibusta/libraries` | `/libraries` | книги; в подкаталоге `local/` — добавленные через «Добавить книгу», `local/daily/` — ежедневные обновления и архивы из торрентов, `local/attached/` — архивы обложек и фотографий авторов | запись в `local/` для uid 82 |
+| `/opt/flibusta/books` | `/libraries/flibusta` (только чтение, внутри `/libraries`) | zip-архивы книг Флибусты | чтение для uid 82 |
 | `/opt/flibusta/workspace` | `/workspace` | рабочие файлы: статус операций, журналы, лог попыток входа, блокировки, индекс архивов | запись для uid 82 |
 | `/opt/flibusta/cache` | `/cache` | только кэш: распакованные и сконвертированные книги, PDF, обложки. Можно удалить в любой момент, размер можно ограничить | запись для uid 82 |
 | `/opt/flibusta/sql` | `/sql` | сюда скачиваются дампы БД | запись для uid 82 |
@@ -62,13 +62,19 @@ Postgres, ни reverse proxy — их придётся поднять, это о
 Все тома с правом записи должны быть смонтированы: каталог, который не
 смонтирован, окажется внутри контейнера и пропадёт при его пересоздании.
 
+Архивы монтируются внутрь тома `/libraries`: Docker сам создаст в
+`/opt/flibusta/libraries` пустой каталог `flibusta` как точку монтирования.
+Можно и наоборот — держать архивы прямо в `/opt/flibusta/libraries/flibusta`,
+но отдельное монтирование `:ro` всё равно нужно, чтобы библиотека не могла в них
+писать.
+
 PHP в образе работает от пользователя `www-data` с **uid 82** (это стандарт
 образа `php:fpm-alpine`). На хосте такого пользователя, скорее всего, нет —
 это нормально, права выдаются по числовому id:
 
 ```bash
-sudo mkdir -p /opt/flibusta/{books,local,workspace,cache,sql,secrets}
-sudo chown -R 82:82 /opt/flibusta/{local,workspace,cache,sql}
+sudo mkdir -p /opt/flibusta/{books,libraries/local,workspace,cache,sql,secrets}
+sudo chown -R 82:82 /opt/flibusta/{libraries/local,workspace,cache,sql}
 sudo chmod -R o+rX /opt/flibusta/books      # книги достаточно сделать читаемыми
 ```
 
@@ -170,8 +176,8 @@ services:
         ipv4_address: 172.101.0.101
       postgres_db_net:
     volumes:
-      - /opt/flibusta/books:/libraries/flibusta:ro
-      - /opt/flibusta/local:/libraries/local
+      - /opt/flibusta/libraries:/libraries
+      - /opt/flibusta/books:/libraries/flibusta:ro     # внутри /libraries
       - /opt/flibusta/workspace:/workspace
       - /opt/flibusta/cache:/cache
       - /opt/flibusta/sql:/sql
